@@ -30,20 +30,6 @@ jobs:
       redis:
         image: redis:7.4-alpine
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
-      # Stands in for the Keycloak login provider the app gets in production.
-      keycloak:
-        image: quay.io/keycloak/keycloak:26.8.4
-        # start-dev (development mode) needs no database; the POC's Keycloak runs
-        # in production mode with a managed Postgres.
-        command: ["start-dev", "--http-port=8080"]
-        env:
-          KC_BOOTSTRAP_ADMIN_USERNAME: smoke
-          KC_BOOTSTRAP_ADMIN_PASSWORD: smoke-password
-          KC_HTTP_ENABLED: "true"
-          KC_HOSTNAME_STRICT: "false"
-        options: >-
-          --health-cmd "exec 3<>/dev/tcp/127.0.0.1/9000; echo -e 'GET /health/ready HTTP/1.1\r\nHost: localhost:9000\r\nConnection: close\r\n\r\n' >&3; cat <&3 | grep -q UP || exit 1"
-          --health-interval 5s --health-retries 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,11 +62,9 @@ jobs:
         env:
           PG_NETWORK: ${{ job.services.postgres.network }}
           REDIS_NETWORK: ${{ job.services.redis.network }}
-          KC_NETWORK: ${{ job.services.keycloak.network }}
         run: |
-          docker run -d --name poc -p 8080:3000 --network "$PG_NETWORK" -e DATABASE_URL=postgres://poc:smoke@postgres:5432/poc -e REDIS_URL=redis://redis:6379 -e OIDC_CLIENT_ID=outline -e OIDC_CLIENT_SECRET=smoke-secret -e OIDC_AUTH_URI=http://keycloak:8080/realms/outline/protocol/openid-connect/auth -e OIDC_TOKEN_URI=http://keycloak:8080/realms/outline/protocol/openid-connect/token -e OIDC_USERINFO_URI=http://keycloak:8080/realms/outline/protocol/openid-connect/userinfo -e SECRET_KEY="$(openssl rand -hex 24)" -e UTILS_SECRET="$(openssl rand -hex 24)" poc
+          docker run -d --name poc -p 8080:3000 --network "$PG_NETWORK" -e DATABASE_URL=postgres://poc:smoke@postgres:5432/poc -e REDIS_URL=redis://redis:6379 -e OIDC_CLIENT_ID=outline -e OIDC_CLIENT_SECRET=smoke-secret -e OIDC_AUTH_URI=http://dex:5556/auth -e OIDC_TOKEN_URI=http://dex:5556/token -e OIDC_USERINFO_URI=http://dex:5556/userinfo -e SECRET_KEY="$(openssl rand -hex 24)" -e UTILS_SECRET="$(openssl rand -hex 24)" poc
           docker network connect "$REDIS_NETWORK" poc
-          docker network connect "$KC_NETWORK" poc
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' -m 5 http://localhost:8080/ || true)
             if [ "$code" -ge 200 ] && [ "$code" -lt 500 ]; then echo "Answered HTTP $code after about $((i * 5))s."; exit 0; fi
