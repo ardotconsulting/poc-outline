@@ -63,8 +63,13 @@ jobs:
           PG_NETWORK: ${{ job.services.postgres.network }}
           REDIS_NETWORK: ${{ job.services.redis.network }}
         run: |
-          docker run -d --name poc -p 8080:3000 --network "$PG_NETWORK" -e DATABASE_URL=postgres://poc:smoke@postgres:5432/poc -e REDIS_URL=redis://redis:6379 -e OIDC_CLIENT_ID=outline -e OIDC_CLIENT_SECRET=smoke-secret -e OIDC_AUTH_URI=http://dex:5556/auth -e OIDC_TOKEN_URI=http://dex:5556/token -e OIDC_USERINFO_URI=http://dex:5556/userinfo -e SECRET_KEY="$(openssl rand -hex 24)" -e UTILS_SECRET="$(openssl rand -hex 24)" poc
-          docker network connect "$REDIS_NETWORK" poc
+          docker run -d --name poc -p 8080:3000 --network "$PG_NETWORK" -e DATABASE_URL=postgres://poc:smoke@postgres:5432/poc -e REDIS_URL=redis://redis:6379 -e OIDC_CLIENT_ID=outline -e OIDC_CLIENT_SECRET=smoke-secret -e OIDC_AUTH_URI=http://dex:5556/auth -e OIDC_TOKEN_URI=http://dex:5556/token -e OIDC_USERINFO_URI=http://dex:5556/userinfo -e SECRET_KEY="$(openssl rand -hex 32)" -e UTILS_SECRET="$(openssl rand -hex 24)" poc
+          # Each service joins the job's network, so with Postgres too this is
+          # the same network and a second attach fails ("endpoint with name poc
+          # already exists"); only connect when Redis is on its own.
+          if [ "$REDIS_NETWORK" != "${PG_NETWORK:-}" ]; then
+            docker network connect "$REDIS_NETWORK" poc
+          fi
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' -m 5 http://localhost:8080/ || true)
             if [ "$code" -ge 200 ] && [ "$code" -lt 500 ]; then echo "Answered HTTP $code after about $((i * 5))s."; exit 0; fi
