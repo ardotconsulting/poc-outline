@@ -21,6 +21,12 @@ ENV FILE_STORAGE=local
 # Behind Coolify's TLS proxy: the app is reached over https and the OIDC
 # redirect URIs must match what Dex is configured with.
 ENV FORCE_HTTPS=true
+# Required (env.ts validates it as a URL and exits without it); also the base
+# of the OIDC redirect URI and COLLABORATION_URL. Override with -e URL locally.
+ENV URL=https://outline.poc.ardotconsulting.com
+# The managed Postgres is reached on Coolify's internal network without TLS;
+# Outline defaults to requiring SSL and exits otherwise.
+ENV PGSSLMODE=disable
 
 # The image runs as the nodejs user (uid 1001) and owns /var/lib/outline/data.
 # No files to add, so nothing is copied in; CMD, EXPOSE 3000 and the healthcheck

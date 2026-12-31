@@ -23,8 +23,10 @@ A live demo of [Outline](https://www.getoutline.com/) — a self-hosted, collabo
 | Files | `FILE_STORAGE=local` under `/var/lib/outline/data` (Coolify volume) | The image's default is S3, which needs AWS credentials. Local keeps attachments on the volume. |
 | Login | Dex (`OIDC_*` set by OpenTofu) | One small container (about 15 MB RAM, capped at 128 MB) with the app as its only client and one static demo user. Keycloak was tried first and needed about 1.5 GB (ardotconsulting/pocs#80). |
 | TLS | `FORCE_HTTPS=true` | The app sits behind Coolify's TLS proxy and the OIDC redirect URIs are `https`. |
+| Public URL | `URL=https://outline.poc.ardotconsulting.com` | Required: the server exits without it. It is also the base of the OIDC redirect URI. |
+| Postgres TLS | `PGSSLMODE=disable` | Outline requires SSL by default; the managed Postgres is reached over Coolify's internal network without it. |
 
-The `Dockerfile` only sets the two environment variables above; the image's own
+The `Dockerfile` only sets the four environment variables above; the image's own
 `CMD ["node", "build/server/index.js"]` starts the server.
 
 ## Run it locally
@@ -37,6 +39,7 @@ docker run -d --name outline-postgres --network outline-net \
 docker run -d --name outline-redis --network outline-net redis:7-alpine
 docker run -d --name outline-poc --network outline-net -p 3000:3000 \
   -e URL=http://localhost:3000 \
+  -e FORCE_HTTPS=false \
   -e SECRET_KEY="$(openssl rand -hex 32)" \
   -e UTILS_SECRET="$(openssl rand -hex 24)" \
   -e DATABASE_URL=postgres://poc:poc@outline-postgres:5432/poc \
